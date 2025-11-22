@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Add Event - Eventify</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+  <style>
+    /* Minimal modal styles (keeps consistent with your theme) */
+    .confirm-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(3,12,25,0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      padding: 18px;
+    }
+    .confirm-modal {
+      width: 100%;
+      max-width: 520px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border: 1px solid rgba(255,255,255,0.04);
+      padding: 22px;
+      border-radius: 12px;
+      box-shadow: 0 18px 60px rgba(2,6,23,0.6);
+      text-align: center;
+      color: #eaf6ff;
+    }
+    .confirm-modal h3 { margin: 6px 0 10px 0; font-size: 20px; }
+    .confirm-modal p { margin: 0 0 18px 0; opacity: 0.9; }
+    .confirm-actions { display:flex; gap: 12px; justify-content:center; flex-wrap:wrap; }
+    .confirm-btn {
+      padding: 12px 18px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 700;
+      border: none;
+    }
+    .confirm-public { background: linear-gradient(90deg,#00c2ff,#0096e6); color:#fff; }
+    .confirm-private { background: rgba(255,255,255,0.04); color:#dbeffd; border:1px solid rgba(255,255,255,0.04); }
+    .confirm-cancel { background: transparent; color:#cfeefe; opacity:0.85; }
+    @media (max-width:520px) {
+      .confirm-modal { padding: 16px; }
+      .confirm-actions { flex-direction: column; }
+      .confirm-btn { width:100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="background-container" aria-hidden="true">
+    <div class="gradient-bg"></div>
+    <div class="particles" id="particles"></div>
+  </div>
+
+  <nav class="navbar">
+    <a href="{{ url_for('dashboard') }}" class="nav-brand"><i class="fas fa-calendar-alt"></i> Eventify</a>
+    <div class="nav-links">
+      <a href="{{ url_for('dashboard') }}">Dashboard</a>
+      <a href="{{ url_for('add_event') }}">Add Event</a>
+      <a href="{{ url_for('logout') }}">Logout</a>
+    </div>
+  </nav>
+
+  <main class="overlay">
+    <section class="card card-large">
+      <header class="card-header">
+        <div class="emoji">✏️</div>
+        <h1 class="card-title">Create New Event</h1>
+        <p class="card-sub">Fill in the details below to schedule your event</p>
+      </header>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="flash-wrap">
+            {% for category, message in messages %}
+              <div class="flash-message {{ category }}">{{ message }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      <!-- Main form -->
+      <form id="eventForm" method="POST" class="event-form" novalidate>
+        <!-- Title -->
+        <div class="form-group">
+          <label class="form-label" for="title">Title</label>
+          <input id="title" name="title" class="form-input" type="text" placeholder="Event Title" required>
+        </div>
+
+        <!-- Description -->
+        <div class="form-group">
+          <label class="form-label" for="description">Description</label>
+          <textarea id="description" name="description" class="form-textarea" placeholder="Event Description (optional)"></textarea>
+        </div>
+
+        <!-- Date & Time -->
+        <div class="two-col">
+          <div class="form-group col">
+            <label class="form-label" for="start_date">Start Date</label>
+            <input id="start_date" name="start_date" class="form-input" type="date" required>
+          </div>
+
+          <div class="form-group col">
+            <label class="form-label" for="start_time">Start Time</label>
+            <input id="start_time" name="start_time" class="form-input" type="time">
+          </div>
+        </div>
+
+        <!-- Type & Priority -->
+        <div class="two-col">
+          <div class="form-group col">
+            <label class="form-label" for="event_type">Event Type</label>
+            <select id="event_type" name="event_type" class="form-select">
+              <option>Work</option>
+              <option>Personal</option>
+              <option>Meeting</option>
+              <option>Birthday</option>
+              <option>Appointment</option>
+              <option>Other</option>
+            </select>
+          </div>
+
+          <div class="form-group col">
+            <label class="form-label" for="priority">Priority</label>
+            <select id="priority" name="priority" class="form-select">
+              <option value="Low">Low</option>
+              <option value="Medium" selected>Medium</option>
+              <option value="High">High</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Location -->
+        <div class="form-group">
+          <label class="form-label" for="location">Location</label>
+          <input id="location" name="location" class="form-input" type="text" placeholder="Location (optional)">
+        </div>
+
+        <!-- Hidden input for is_public: JS sets this right before submitting -->
+        <input type="hidden" name="is_public" id="is_public_input" value="">
+
+        <!-- Buttons (Save triggers modal) -->
+        <div class="form-actions">
+          <button id="saveBtn" type="button" class="btn btn-save"><i class="fas fa-save"></i> Save Event</button>
+          <a href="{{ url_for('dashboard') }}" class="btn btn-cancel">Cancel</a>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <!-- Confirmation modal (Option B) -->
+  <div id="confirmOverlay" class="confirm-overlay" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="confirm-modal" role="document">
+      <h3>Save event as Public or Private?</h3>
+      <p>Public events are shareable with anyone who has the link. Private events are visible only to you.</p>
+      <div class="confirm-actions">
+        <button id="choosePublic" class="confirm-btn confirm-public">Public — Shareable</button>
+        <button id="choosePrivate" class="confirm-btn confirm-private">Private — Only me</button>
+        <button id="cancelConfirm" class="confirm-btn confirm-cancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Set minimum date to today
+    document.addEventListener('DOMContentLoaded', function() {
+      const today = new Date().toISOString().split('T')[0];
+      const dateInput = document.getElementById('start_date');
+      if (dateInput) dateInput.min = today;
+
+      // Particles (non-blocking)
+      const particlesContainer = document.getElementById('particles');
+      if (particlesContainer) {
+        for (let i = 0; i < 12; i++) {
+          const particle = document.createElement('div');
+          particle.classList.add('particle');
+          const size = Math.random() * 60 + 18;
+          particle.style.width = `${size}px`;
+          particle.style.height = `${size}px`;
+          particle.style.left = `${Math.random() * 100}%`;
+          particle.style.top = `${Math.random() * 100}%`;
+          particle.style.opacity = 0.06 + Math.random() * 0.18;
+          particlesContainer.appendChild(particle);
+        }
+      }
+
+      // Modal & Submit logic for Option B
+      const saveBtn = document.getElementById('saveBtn');
+      const confirmOverlay = document.getElementById('confirmOverlay');
+      const choosePublic = document.getElementById('choosePublic');
+      const choosePrivate = document.getElementById('choosePrivate');
+      const cancelConfirm = document.getElementById('cancelConfirm');
+      const isPublicInput = document.getElementById('is_public_input');
+      const form = document.getElementById('eventForm');
+
+      function openConfirm() {
+        confirmOverlay.style.display = 'flex';
+        confirmOverlay.setAttribute('aria-hidden', 'false');
+      }
+      function closeConfirm() {
+        confirmOverlay.style.display = 'none';
+        confirmOverlay.setAttribute('aria-hidden', 'true');
+      }
+
+      // Intercept Save button
+      saveBtn.addEventListener('click', (e) => {
+        // Basic form validity check: make sure required fields are filled
+        if (!form.reportValidity()) {
+          // If browser shows validation, don't open modal
+          form.querySelector(':invalid')?.focus();
+          return;
+        }
+        openConfirm();
+      });
+
+      // Public chosen
+      choosePublic.addEventListener('click', () => {
+        isPublicInput.value = 'on';
+        closeConfirm();
+        form.submit();
+      });
+
+      // Private chosen
+      choosePrivate.addEventListener('click', () => {
+        isPublicInput.value = ''; // leave empty => backend treats as private
+        closeConfirm();
+        form.submit();
+      });
+
+      // Cancel
+      cancelConfirm.addEventListener('click', () => {
+        closeConfirm();
+      });
+
+      // Allow closing modal with ESC
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape' && confirmOverlay.style.display === 'flex') {
+          closeConfirm();
+        }
+      });
+
+      // Click outside modal to close
+      confirmOverlay.addEventListener('click', (ev) => {
+        if (ev.target === confirmOverlay) closeConfirm();
+      });
+    });
+  </script>
+</body>
+</html>

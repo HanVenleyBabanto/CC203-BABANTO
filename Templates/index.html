@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Eventify</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+    {% extends "base.html" %}
+
+{% block title %}Home - Event Reminder{% endblock %}
+
+{% block content %}
+<div class="container">
+    <h1>✨ Welcome to Event Reminder ✨</h1>
+    <p>Plan your tasks, manage your time, and never miss an event again.</p>
+
+    {% if 'user_id' in session %}
+        <a href="{{ url_for('dashboard') }}" class="btn btn-primary">Go to Dashboard</a>
+    {% else %}
+        <div class="auth-buttons">
+            <a href="{{ url_for('register') }}" class="btn btn-primary">Get Started</a>
+            <a href="{{ url_for('login') }}" class="btn btn-secondary">Login</a>
+        </div>
+    {% endif %}
+</div>
+
+<div class="features-section">
+    <h2>Why Choose Eventify?</h2>
+    <div class="features">
+        <div class="feature-card">
+            <i class="fas fa-bell"></i>
+            <h3>Smart Reminders</h3>
+            <p>Never miss important events with timely notifications</p>
+        </div>
+        <div class="feature-card">
+            <i class="fas fa-tasks"></i>
+            <h3>Easy Management</h3>
+            <p>Organize and categorize your events effortlessly</p>
+        </div>
+        <div class="feature-card">
+            <i class="fas fa-mobile-alt"></i>
+            <h3>Responsive Design</h3>
+            <p>Access your events from any device, anywhere</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+</body>
+</html>

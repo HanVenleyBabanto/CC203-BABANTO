@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Dashboard - Event Reminder</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+
+    <style>
+        /* ---------- Dashboard styles (kept & extended) ---------- */
+        body { font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; color: #eaf6ff; background: #0f3248; margin: 0; }
+        .dashboard-container { max-width: 1200px; width: 90%; margin: 0 auto; padding: 30px 0 80px; }
+        .dashboard-header { text-align: center; margin-bottom: 40px; }
+        .dashboard-header h1 {
+            font-size: 2.8rem; margin: 0 0 18px;
+            background: linear-gradient(135deg,#7aa7f2,#b082d6);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+
+        .events-stats { display:flex; justify-content:center; gap:20px; margin-bottom:40px; flex-wrap:wrap; }
+        .stat-card { background: rgba(255,255,255,0.05); padding:25px; border-radius:15px; text-align:center; min-width:140px; backdrop-filter: blur(6px); border:1px solid rgba(255,255,255,0.04); }
+        .stat-number { font-size:2.2rem; font-weight:700; color:#22b4ff; margin-bottom:6px; }
+        .stat-label { font-size:0.95rem; opacity:0.85; }
+
+        .events-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap:28px; margin-top: 16px; }
+
+        .event-card {
+            background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+            border-radius: 14px;
+            padding: 26px;
+            border: 1px solid rgba(255,255,255,0.04);
+            box-shadow: 0 6px 30px rgba(4,20,40,0.25);
+            position: relative;
+            overflow: hidden;
+        }
+        .event-card::after { content:""; position:absolute; left:0; top:0; bottom:0; width:6px; border-radius:6px; }
+        .event-card.priority-high::after{ background: linear-gradient(180deg,#ff6b6b,#ee5a52); }
+        .event-card.priority-medium::after{ background: linear-gradient(180deg,#f7d36b,#ff9ff3); }
+        .event-card.priority-low::after{ background: linear-gradient(180deg,#48dbfb,#0abde3); }
+
+        .event-header { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:12px; }
+        .event-title { font-size:1.6rem; font-weight:700; margin:0; text-transform: capitalize; color: #f0f7ff; }
+        .visibility-badge { display:inline-flex; align-items:center; gap:8px; padding:8px 14px; border-radius:22px; font-weight:700; font-size:0.9rem; }
+        .visibility-badge.public { background: linear-gradient(90deg,#07d36d,#04a75c); color:#fff; box-shadow:0 8px 30px rgba(4,167,92,0.12); }
+        .visibility-badge.private { background: rgba(255,255,255,0.03); color:#dff2ff; border:1px solid rgba(255,255,255,0.03); }
+
+        .event-meta { display:flex; gap:18px; align-items:center; color:#d8eefc; margin-bottom:12px; font-size:0.95rem; }
+        .event-meta i { opacity:0.9; margin-right:6px; }
+
+        .event-description { margin-top:10px; color: rgba(234,246,255,0.85); opacity:0.95; line-height:1.45; }
+
+        .event-footer { display:flex; justify-content:space-between; align-items:center; margin-top:18px; padding-top:12px; border-top:1px solid rgba(255,255,255,0.02); }
+        .event-priority { display:flex; gap:10px; align-items:center; font-weight:600; color:#d6eefc; }
+        .priority-dot { width:10px; height:10px; border-radius:50%; }
+        .priority-dot.priority-high{ background:#ff6b6b; }
+        .priority-dot.priority-medium{ background:#f7d36b; }
+        .priority-dot.priority-low{ background:#48dbfb; }
+
+        .event-actions { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+        .btn { display:inline-flex; align-items:center; gap:8px; padding:10px 14px; border-radius:10px; text-decoration:none; color: white; font-weight:700; border: none; cursor:pointer; }
+        .btn-share { background: linear-gradient(90deg,#00c2ff,#0077cc); box-shadow: 0 8px 24px rgba(0,194,255,0.12); }
+        .btn-edit { background: rgba(0,170,255,0.18); color:#eaf6ff; }
+        .btn-delete { background: rgba(255,107,107,0.18); color:#fff; }
+
+        /* Empty State */
+        .empty-state { text-align:center; padding:60px 40px; margin-top:40px; border-radius:20px; border:2px dashed rgba(255,255,255,0.06); background: rgba(255,255,255,0.01); }
+        .empty-state .empty-icon { font-size: 4.2rem; margin-bottom:18px; }
+        .empty-state h3 { font-size:1.8rem; margin-bottom: 8px; color:#e6f3ff; }
+        .empty-state p { color: rgba(234,246,255,0.8); margin-bottom: 22px; }
+
+        /* Navbar */
+        .navbar { display:flex; justify-content:space-between; align-items:center; padding: 18px 5%; background: linear-gradient(180deg, rgba(0,0,0,0.2), rgba(0,0,0,0.06)); position: sticky; top: 0; z-index: 50; }
+        .user-welcome { color: #fff; font-weight:600; display:flex; align-items:center; gap:8px; }
+        .nav-actions { display:flex; gap:12px; align-items:center; }
+
+        /* Share modal styles (prevents overlap) */
+        .share-modal-overlay { position: fixed; inset: 0; display: none; align-items:center; justify-content:center; background: rgba(2,8,20,0.6); z-index: 9999; padding:20px; }
+        .share-modal { width: 100%; max-width: 640px; background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); border-radius:12px; padding:18px; box-shadow: 0 20px 60px rgba(0,0,0,0.6); border:1px solid rgba(255,255,255,0.04); color: #eaf6ff; }
+        .share-url-row { display:flex; gap:8px; align-items:center; margin-top:8px; }
+        .share-url-row input { flex:1; background: rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.04); padding:10px 12px; color:#fff; border-radius:8px; }
+
+        @media (max-width: 900px) {
+            .events-grid { grid-template-columns: 1fr; padding: 0 16px; }
+            .dashboard-container { padding: 20px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="background-container" aria-hidden="true">
+        <!-- gradient/particles are in your existing styles or base template -->
+    </div>
+
+    <!-- NAVBAR: Add Event button restored beside Logout -->
+    <nav class="navbar">
+        <div class="user-welcome">
+            <span>👋 Hello, {{ session.get('full_name', 'User') }}</span>
+        </div>
+
+        <div class="nav-actions">
+            <!-- restored Add Event button -->
+            <a href="{{ url_for('add_event') }}" class="btn btn-share" style="padding:10px 16px;">
+                <i class="fas fa-plus"></i> Add Event
+            </a>
+
+            <a href="{{ url_for('logout') }}" class="btn btn-edit" style="padding:10px 16px;">
+                <i class="fas fa-sign-out-alt"></i> Logout
+            </a>
+        </div>
+    </nav>
+
+    <div class="overlay">
+        <div class="dashboard-container">
+            <div class="dashboard-header">
+                <h1>Your Events</h1>
+                <p style="opacity:0.7; margin-top:8px;">Manage your upcoming events and reminders</p>
+            </div>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="flash-message {{ category }}">
+                            <i class="fas fa-{% if category == 'success' %}check-circle{% elif category == 'error' %}exclamation-circle{% else %}info-circle{% endif %}"></i>
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            {% if events %}
+                <div class="events-stats" role="region" aria-label="Event statistics">
+                    <div class="stat-card">
+                        <div class="stat-number">{{ events|length }}</div>
+                        <div class="stat-label">Total Events</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number">{{ events|selectattr("priority", "equalto", "High")|list|length }}</div>
+                        <div class="stat-label">High Priority</div>
+                    </div>
+                </div>
+
+                <div class="events-grid" role="list">
+                    {% for event in events %}
+                    <article class="event-card priority-{{ event.priority|lower }}" role="listitem" aria-labelledby="event-title-{{ event.id }}">
+                        <div class="event-header">
+                            <h3 id="event-title-{{ event.id }}" class="event-title">{{ event.title }}</h3>
+
+                            {% if event.is_public %}
+                                <span class="visibility-badge public"><i class="fas fa-globe"></i> Public</span>
+                            {% else %}
+                                <span class="visibility-badge private"><i class="fas fa-lock"></i> Private</span>
+                            {% endif %}
+                        </div>
+
+                        <div class="event-meta">
+                            <div><i class="fas fa-calendar"></i> {{ event.start_date }}</div>
+                            {% if event.start_time %}<div><i class="fas fa-clock"></i> {{ event.start_time }}</div>{% endif %}
+                            {% if event.location %}<div><i class="fas fa-map-marker-alt"></i> {{ event.location }}</div>{% endif %}
+                        </div>
+
+                        {% if event.description %}
+                        <div class="event-description">{{ event.description }}</div>
+                        {% endif %}
+
+                        <div class="event-footer">
+                            <div class="event-priority">
+                                <span class="priority-dot priority-{{ event.priority|lower }}"></span>
+                                {{ event.priority }} Priority
+                            </div>
+
+                            <div class="event-actions" aria-label="Event actions">
+                                <!-- Always show Edit (owner) -->
+                                <a href="{{ url_for('edit_event', event_id=event.id) }}" class="btn btn-edit" title="Edit event (you)"><i class="fas fa-edit"></i> Edit</a>
+
+                                <!-- Public events: show share + copy (if token) -->
+                                {% if event.is_public and event.share_token %}
+                                    <button class="btn btn-share open-share-modal"
+                                            data-public-url="{{ url_for('public_event_by_token', token=event.share_token, _external=True) }}"
+                                            data-event-id="{{ event.id }}" title="Share event"><i class="fas fa-share-alt"></i> Share</button>
+
+                                    <button class="btn" style="background: rgba(255,255,255,0.04); color:#fff;"
+                                            onclick="(async ()=>{ try { await navigator.clipboard.writeText('{{ url_for('public_event_by_token', token=event.share_token, _external=True) }}'); this.innerHTML='<i class=&quot;fas fa-check&quot;></i>'; setTimeout(()=> this.innerHTML='<i class=&quot;fas fa-copy&quot;></i>',1200);}catch(e){alert('Copy failed.')}})()" title="Copy link">
+                                        <i class="fas fa-copy"></i>
+                                    </button>
+
+                                {% elif event.is_public and not event.share_token %}
+                                    <a href="{{ url_for('share', event_id=event.id) }}" class="btn btn-share" title="Generate share link"><i class="fas fa-share-alt"></i> Share</a>
+                                {% endif %}
+
+                                <a href="{{ url_for('delete_event', event_id=event.id) }}" class="btn btn-delete" title="Delete event" onclick="return confirm('Are you sure you want to delete this event?')"><i class="fas fa-trash"></i></a>
+                            </div>
+                        </div>
+                    </article>
+                    {% endfor %}
+                </div>
+
+            {% else %}
+                <div class="empty-state" role="region" aria-live="polite">
+                    <div class="empty-icon">📅</div>
+                    <h3>No Events Yet</h3>
+                    <p>You haven't created any events. Start organizing your schedule by adding your first event!</p>
+
+                    <!-- only central CTA remains -->
+                    <a href="{{ url_for('add_event') }}" class="btn btn-share" style="padding:12px 20px; font-size:1rem;">
+                        <i class="fas fa-plus"></i> Create Your First Event
+                    </a>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Share modal (inserted at the end to avoid layout overlap) -->
+    <div id="shareModalOverlay" class="share-modal-overlay" aria-hidden="true">
+      <div class="share-modal" role="dialog" aria-modal="true" aria-labelledby="shareModalTitle">
+        <h3 id="shareModalTitle"><i class="fas fa-share-alt"></i> Share Event</h3>
+        <p style="opacity:0.85">Anyone with this link can view the event. Copy it or open in a new tab.</p>
+
+        <div class="share-url-row">
+          <input id="shareUrlInput" readonly aria-label="Public event link">
+          <button id="copyShareUrl" class="btn btn-share" type="button">Copy</button>
+        </div>
+
+        <div style="margin-top:12px; display:flex; gap:10px; justify-content:flex-end;">
+          <a id="openPublicLink" class="btn btn-edit" target="_blank" rel="noopener">Open link</a>
+          <button id="closeShareModal" class="btn btn-delete" type="button">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // particles can be created here if you want (kept separate in your base css/js)
+        // Share modal
+        const overlay = document.getElementById('shareModalOverlay');
+        const shareInput = document.getElementById('shareUrlInput');
+        const openPublicLink = document.getElementById('openPublicLink');
+        const copyBtn = document.getElementById('copyShareUrl');
+        const closeBtn = document.getElementById('closeShareModal');
+
+        function showShareModal(url) {
+            shareInput.value = url || '';
+            openPublicLink.href = url || '#';
+            overlay.style.display = 'flex';
+            overlay.setAttribute('aria-hidden','false');
+            document.body.style.overflow = 'hidden';
+        }
+        function hideShareModal(){
+            overlay.style.display = 'none';
+            overlay.setAttribute('aria-hidden','true');
+            shareInput.value = '';
+            document.body.style.overflow = '';
+        }
+
+        document.querySelectorAll('.open-share-modal').forEach(btn=>{
+            btn.addEventListener('click', function(){
+                const url = this.getAttribute('data-public-url');
+                showShareModal(url);
+            });
+        });
+
+        if(copyBtn){
+            copyBtn.addEventListener('click', async ()=>{
+                if(!shareInput.value){ alert('No link available.'); return; }
+                try {
+                    await navigator.clipboard.writeText(shareInput.value);
+                    const old = copyBtn.innerHTML;
+                    copyBtn.innerHTML = '<i class="fas fa-check"></i> Copied';
+                    setTimeout(()=> copyBtn.innerHTML = old, 1200);
+                } catch(e){ alert('Copy failed.'); }
+            });
+        }
+
+        if(closeBtn) closeBtn.addEventListener('click', hideShareModal);
+        overlay.addEventListener('click', (e)=> { if(e.target === overlay) hideShareModal(); });
+        document.addEventListener('keydown', (e)=> { if(e.key === 'Escape' && overlay.style.display === 'flex') hideShareModal(); });
+    });
+    </script>
+</body>
+</html>
